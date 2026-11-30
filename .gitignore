@@ -29,3 +29,6 @@ Thumbs.db
 
 # Secrets
 .env
+
+# Smoke-test scratch files
+setup/.smoke.lock/
