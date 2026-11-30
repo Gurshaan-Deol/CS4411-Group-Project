@@ -1,0 +1,4 @@
+# Shell scripts and compose/env files must keep LF endings or they break in Git Bash / Linux.
+*.sh text eol=lf
+*.yml text eol=lf
+.env* text eol=lf
