@@ -117,7 +117,21 @@ Set in `setup/.env`, and the same for every Cockroach node and for the Postgres 
 | `NODE_MEM` | `1g` | Hard limit with no swap. 768m got nodes OOM-killed during the smoke test (peak ~704 MiB), so 1g is the minimum. |
 | Cockroach flags | `--cache=.25 --max-sql-memory=.25` | ~256 MiB each per node (Cockroach defaults). Set in `docker-compose.yml`. |
 
-These defaults were tested on a host with 16 CPUs and 14.7 GiB RAM, where the Docker VM had 7.1 GiB. That runs 3 and 5 nodes; 7 nodes need Docker raised to ~9+ GiB. **Use the same values for all 3/5/7-node runs and record them with your results.** If you change them, everyone must rerun.
+**Use the same values for all 3/5/7-node runs and record them with your results.** If you change them, everyone must rerun.
+
+**Tested configuration (2026-11-29).** Host: Windows 11, 16 CPUs, 14.7 GiB RAM. Docker VM: 16 CPUs, 10.7 GiB (`memory=11GB` in `.wslconfig`).
+
+| Check | Result |
+|---|---|
+| `smoke_test.sh` (3 nodes, fresh cluster) | 19/19 PASS |
+| `up 5` → `wait-replicated` | 5 nodes live, 0 under-replicated ranges |
+| `up 7` → `wait-replicated` | 7 nodes live, 0 under-replicated ranges |
+| `workload run kv`, 60s, concurrency 14, all 7 nodes | 0 errors, ~254 ops/s, p99 201 ms |
+| Memory per node after the 7-node run | 443–647 MiB of 1 GiB, no OOM kills |
+
+With Docker's default 7.1 GiB on this host, 7 × 1 GiB doesn't fit, and 768 MiB nodes were OOM-killed.
+
+These numbers only show that the environment works. They are **not** benchmark results.
 
 ### Reset
 
