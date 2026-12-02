@@ -105,17 +105,39 @@ def is_running(container):
     return p is not None and p.stdout.strip() == "true"
 
 
-def sql(node, stmt, timeout=30, check=True):
-    return run(["docker", "exec", f"roach{node}", "./cockroach", "sql", "--insecure",
-                f"--host=roach{node}:26257", "--format=csv", "-e", stmt],
-               timeout=timeout, check=check)
+CLIENT_IMAGE = None  # set in main() from setup/.env
 
 
-def range_counts(node, timeout=10):
-    """Sum of under-replicated and unavailable ranges across live nodes, or None."""
-    p = run(["docker", "exec", f"roach{node}", "./cockroach", "node", "status", "--ranges",
-             "--insecure", f"--host=roach{node}:26257", "--format=csv"], timeout=timeout)
-    if p is None or p.returncode != 0:
+def client(node, args, timeout):
+    """Run a `cockroach` CLI command in a throwaway container on the cluster network.
+
+    Never `docker exec` into a node for this: a second cockroach process inside the
+    node's container counts against its 1 GiB limit, and polling every few seconds
+    was enough to get a node OOM-killed.
+    """
+    return run(["docker", "run", "--rm", "--network", NETWORK, CLIENT_IMAGE] + args
+               + ["--insecure", f"--host=roach{node}:26257"], timeout=timeout)
+
+
+def sql(node, stmt, timeout=60, check=True):
+    p = client(node, ["sql", "--format=csv", "-e", stmt], timeout)
+    if check and (p is None or p.returncode != 0):
+        raise RuntimeError(f"SQL on roach{node} failed: {stmt}\n{p.stderr if p else 'timeout'}")
+    return p
+
+
+def range_counts(nodes, timeout=15):
+    """Sum of under-replicated and unavailable ranges across live nodes, or None.
+
+    `nodes` is a list of containers to ask, in order; the first that answers wins.
+    """
+    for node in nodes:
+        if not is_running(f"roach{node}"):
+            continue
+        p = client(node, ["node", "status", "--ranges", "--format=csv"], timeout)
+        if p is not None and p.returncode == 0:
+            break
+    else:
         return None
     rows = list(csv.DictReader(p.stdout.splitlines()))
     if not rows or "ranges_underreplicated" not in rows[0]:
@@ -151,8 +173,7 @@ def workload_cmd(version, args):
 
 def node_id_map(node):
     """Map container name -> CockroachDB node ID (they don't always match)."""
-    p = run(["docker", "exec", f"roach{node}", "./cockroach", "node", "status", "--insecure",
-             f"--host=roach{node}:26257", "--format=csv"], timeout=15)
+    p = client(node, ["node", "status", "--format=csv"], 30)
     out = {}
     if p and p.returncode == 0:
         for r in csv.DictReader(p.stdout.splitlines()):
@@ -204,6 +225,8 @@ def main():
 
     env = read_env()
     version = env["COCKROACH_VERSION"]
+    global CLIENT_IMAGE
+    CLIENT_IMAGE = f"cockroachdb/cockroach:{version}"
     n = a.nodes
     for i in range(1, n + 1):
         if not is_running(f"roach{i}"):
@@ -212,7 +235,8 @@ def main():
         sys.exit(f"roach{n + 1} is running but --nodes={n}. Use the matching --nodes value.")
 
     victims, gateways, events = plan(a.scenario, n)
-    probe = gateways[0]  # never a victim, so range polling keeps working
+    probe = gateways[0]   # never a victim
+    probes = gateways     # range polling falls back to the next gateway if one is down
     duration = a.duration or DURATION[a.scenario]
     workload_args = WORKLOAD + [f"--duration={duration}s", "--display-every=1s",
                                 "--tolerate-errors"]
@@ -241,7 +265,7 @@ def main():
 
     # 3. Never inject a failure into a cluster that is still catching up.
     log("waiting for full replication before starting")
-    if wait_replicated(probe, 600) is None:
+    if wait_replicated(probes, 600) is None:
         sys.exit("cluster did not reach full replication within 10 min; aborting")
     ids = node_id_map(probe)
 
@@ -276,7 +300,7 @@ def main():
 
     def poller():
         while not stop_poll.is_set():
-            c = range_counts(probe)
+            c = range_counts(probes)
             ranges.append((time.time(), None, None) if c is None else (time.time(), *c))
             stop_poll.wait(POLL_EVERY)
     pt = threading.Thread(target=poller, daemon=True)
@@ -305,7 +329,7 @@ def main():
             event_log.append((time.time(), "start-after-run", f"roach{v}"))
     tail_t0 = time.time()
     while time.time() - tail_t0 < 900:
-        c = range_counts(probe)
+        c = range_counts(probes)
         ranges.append((time.time(), None, None) if c is None else (time.time(), *c))
         if c == (0, 0):
             break
@@ -314,6 +338,25 @@ def main():
     pt.join(timeout=15)
     if a.scenario == "crash-dead":
         sql(probe, "RESET CLUSTER SETTING server.time_until_store_dead", check=False)
+
+    # Flag runs where a node other than the planned victim(s) died (e.g. OOM-killed):
+    # its numbers would mix two failures.
+    problems = []
+    for i in range(1, n + 1):
+        p = run(["docker", "inspect", "-f",
+                 "{{.State.Running}} {{.State.OOMKilled}} {{.State.StartedAt}}", f"roach{i}"],
+                timeout=15)
+        if p is None:
+            continue
+        running, oom, started = p.stdout.split()
+        if oom == "true":
+            problems.append(f"roach{i} OOM-killed")
+        elif running != "true":
+            problems.append(f"roach{i} not running at end of run")
+        elif i not in victims and started > dt.datetime.fromtimestamp(t0, dt.timezone.utc).isoformat():
+            problems.append(f"roach{i} restarted during the run")
+    if problems:
+        log("WARNING: " + "; ".join(problems) + ". Treat this run as invalid.")
 
     # 6. Save raw data. Times are converted to the workload's own elapsed clock.
     if not samples:
@@ -348,7 +391,7 @@ def main():
             "workload": workload_str, "cockroach_version": version,
             "time_until_store_dead": store_dead, "node_cpus": env.get("NODE_CPUS"),
             "node_mem": env.get("NODE_MEM"), "workload_exit_code": proc.returncode,
-            "ambiguous_error_lines": ambiguous[0]}
+            "ambiguous_error_lines": ambiguous[0], "problems": problems}
     with open(os.path.join(raw, "meta.json"), "w") as f:
         json.dump(meta, f, indent=2)
 

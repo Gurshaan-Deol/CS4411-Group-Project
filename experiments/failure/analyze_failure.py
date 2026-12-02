@@ -110,9 +110,16 @@ def compute_metrics(raw):
         # before the victim is brought back after the run.
         back = [t for t, a, _ in events if a == "start-after-run"]
         limit = back[0] if back else float("inf")
-        rerep = None
+        # The cluster needs ~10 s to notice the node is gone, so the first polls after the
+        # kill still show 0 under-replicated ranges. Only count a return to 0 that comes
+        # after under-replicated ranges were actually seen.
+        rerep, seen_under = None, False
         for t, u, a in ranges:
-            if fail_t < t < limit and u == 0 and a == 0:
+            if not fail_t < t < limit or u is None:
+                continue
+            if u > 0:
+                seen_under = True
+            elif seen_under and a == 0:
                 rerep = round(t - fail_t, 1)
                 break
         heal_metric = ("time_to_rereplicate", rerep, "s",
@@ -149,6 +156,9 @@ def compute_metrics(raw):
          "ranges with no Raft majority"),
         heal_metric,
     ]
+    problems = meta.get("problems") or []
+    m.append(("run_valid", 0 if problems else 1, "bool",
+              "; ".join(problems) if problems else "no unplanned node failures"))
     if restart_t is not None:
         m.append(("throughput_recovery_after_restart", recovered_from(restart_t), "s",
                   "from restart until 5-s mean throughput >= 90% of baseline"))
@@ -194,11 +204,40 @@ def plot(raw, out_dir):
     return path
 
 
+def rebuild_csv(raw_dir):
+    """Regenerate the summary CSV from every raw run (e.g. after a metric definition changes)."""
+    out = os.path.join(REPO, "results", "failure", "failure_results.csv")
+    cols = ["experiment", "run_id", "timestamp", "nodes", "workload", "metric", "value",
+            "unit", "notes"]
+    rows = []
+    for run_id in sorted(os.listdir(raw_dir)):
+        raw = os.path.join(raw_dir, run_id)
+        if not os.path.exists(os.path.join(raw, "meta.json")):
+            continue
+        with open(os.path.join(raw, "meta.json")) as f:
+            meta = json.load(f)
+        d = run_id.split("-")  # fail-YYYYMMDD-HHMMSS-...
+        ts = f"{d[1][:4]}-{d[1][4:6]}-{d[1][6:]}T{d[2][:2]}:{d[2][2:4]}:{d[2][4:]}Z"
+        for name, val, unit, note in compute_metrics(raw):
+            rows.append(["failure", run_id, ts, meta["nodes"],
+                         f"{meta['workload']}; scenario={meta['scenario']}", name,
+                         "" if val is None else val, unit, note])
+    with open(out, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(cols)
+        w.writerows(rows)
+    print(f"rebuilt {os.path.relpath(out, REPO)}: {len(rows)} rows")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--plot", action="store_true", help="save one PNG per run")
     ap.add_argument("--raw-dir", default=RAW_DIR)
+    ap.add_argument("--rebuild-csv", action="store_true",
+                    help="rewrite results/failure/failure_results.csv from the raw runs")
     a = ap.parse_args()
+    if a.rebuild_csv:
+        rebuild_csv(a.raw_dir)
     if not os.path.isdir(a.raw_dir):
         raise SystemExit(f"no runs yet in {a.raw_dir}")
     for run_id in sorted(os.listdir(a.raw_dir)):
