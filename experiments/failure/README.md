@@ -63,4 +63,14 @@ Reset (`./cluster.sh reset`) before switching from 5 nodes down to 3.
 | `errors_after_failure`, `ambiguous_errors` | Workload errors. 40003 = in-flight commit outcome unknown |
 | `peak_underreplicated_ranges`, `peak_unavailable_ranges` | Range health after the failure |
 | `time_to_fully_replicated` | Restart to 0 under-replicated / unavailable ranges |
-| `time_to_rereplicate` (`crash-dead`) | Kill to 0 under-replicated ranges with the node still dead |
+| `time_to_rereplicate` (`crash-dead`) | Kill until under-replicated ranges reach their floor with the node still dead |
+| `rereplication_start` (`crash-dead`) | Kill until under-replicated ranges start falling for good (includes the `time_until_store_dead` wait) |
+| `ranges_rereplicated`, `ranges_still_underreplicated` (`crash-dead`) | Peak minus floor, and the floor itself |
+
+**Why the floor isn't 0 on 5 nodes:** the system ranges (meta, liveness, system) default to 5
+replicas. With one of 5 nodes dead, only 4 nodes are left to hold them, so they stay
+under-replicated (86 ranges in our runs) until the node returns. The user data (replication
+factor 3) does re-replicate. On 3 nodes nothing can be re-replicated, so the count never falls.
+
+If a metric definition changes, regenerate the summary from the raw runs with
+`python experiments/failure/analyze_failure.py --rebuild-csv`.

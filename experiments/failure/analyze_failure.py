@@ -105,27 +105,48 @@ def compute_metrics(raw):
                 return round(t - t_from, 1)
         return None
 
+    extra = []
     if meta["scenario"] == "crash-dead":
-        # Up-replication while the node is still dead: first healthy sample after the kill,
-        # before the victim is brought back after the run.
+        # Up-replication while the node is still dead (before it is restarted after the run).
+        # Under-replicated ranges rise to a peak once the cluster notices the node is gone,
+        # then fall as replicas are re-created elsewhere, down to a floor. The floor is not
+        # always 0: system ranges (meta, liveness, system) default to 5 replicas, so on a
+        # 5-node cluster with one node dead they can never be fully replicated. On 3 nodes
+        # nothing can be re-replicated at all, so the count never falls.
         back = [t for t, a, _ in events if a == "start-after-run"]
         limit = back[0] if back else float("inf")
-        # The cluster needs ~10 s to notice the node is gone, so the first polls after the
-        # kill still show 0 under-replicated ranges. Only count a return to 0 that comes
-        # after under-replicated ranges were actually seen.
-        rerep, seen_under = None, False
-        for t, u, a in ranges:
-            if not fail_t < t < limit or u is None:
-                continue
-            if u > 0:
-                seen_under = True
-            elif seen_under and a == 0:
-                rerep = round(t - fail_t, 1)
-                break
-        heal_metric = ("time_to_rereplicate", rerep, "s",
-                       "from kill until 0 under-replicated ranges with the node still dead"
-                       + ("" if rerep is not None else
-                          "; never reached: no spare node to hold a 3rd replica"))
+        window = [(t, u) for t, u, _ in ranges if fail_t < t < limit and u is not None]
+        peak = max((u for _, u in window), default=None)
+        t_peak = next((t for t, u in window if u == peak), None)
+        after_peak = [(t, u) for t, u in window if t >= t_peak] if peak else []
+        floor = min((u for _, u in after_peak), default=None)
+        start_t = done_t = None
+        if peak and floor is not None and floor < peak:
+            # The count wobbles by a range or two before re-replication really starts.
+            # Plateau = most common value in the minute after the peak; the start is the
+            # first sample from which the count stays below the plateau for good.
+            first_min = [u for t, u in after_peak if t <= t_peak + 60]
+            plateau = max(set(first_min), key=first_min.count)
+            start_t = None
+            for i, (t, u) in enumerate(after_peak):
+                if u < plateau and all(v < plateau for _, v in after_peak[i:]):
+                    start_t = t
+                    break
+            done_t = next(t for t, u in after_peak if u == floor)
+        note_none = "never fell: no spare node to hold another replica"
+        heal_metric = ("time_to_rereplicate",
+                       None if done_t is None else round(done_t - fail_t, 1), "s",
+                       "from kill until under-replicated ranges reach their floor with the node "
+                       "still dead" + ("" if done_t is not None else "; " + note_none))
+        extra = [
+            ("rereplication_start", None if start_t is None else round(start_t - fail_t, 1),
+             "s", "from kill until under-replicated ranges first fall "
+             f"(time_until_store_dead={meta.get('time_until_store_dead', '?')})"),
+            ("ranges_rereplicated", None if peak is None or floor is None else peak - floor,
+             "count", "peak minus floor of under-replicated ranges"),
+            ("ranges_still_underreplicated", floor, "count",
+             "floor while the node was dead (5-replica system ranges on a 5-node cluster)"),
+        ]
     else:
         heal = first_healthy_after(restart_t) if restart_t is not None else None
         heal_metric = ("time_to_fully_replicated", heal, "s",
@@ -155,7 +176,7 @@ def compute_metrics(raw):
         ("peak_unavailable_ranges", max(unavs, default=None), "count",
          "ranges with no Raft majority"),
         heal_metric,
-    ]
+    ] + extra
     problems = meta.get("problems") or []
     m.append(("run_valid", 0 if problems else 1, "bool",
               "; ".join(problems) if problems else "no unplanned node failures"))
