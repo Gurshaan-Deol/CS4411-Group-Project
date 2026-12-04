@@ -1,0 +1,5 @@
+elapsed_s,action,container,node_id
+59.67,kill,roach4,3
+60.57,kill,roach5,5
+119.28,start,roach4,3
+119.93,start,roach5,5
