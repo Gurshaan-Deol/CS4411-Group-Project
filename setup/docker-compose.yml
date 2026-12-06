@@ -1,0 +1,162 @@
+# CockroachDB case-study cluster (CS4411). Manage it with ./cluster.sh; don't call compose directly unless you know why.
+#   Nodes 1-3: always started.  Nodes 4-5: profile "n5".  Nodes 6-7: profile "n7".
+#   Postgres baseline: profile "baseline".
+# All settings come from setup/.env (copy .env.example). Insecure mode: local experiments only.
+# Host ports bind to 127.0.0.1 only, because insecure nodes accept any connection.
+name: cs4411
+
+x-roach: &roach
+  image: cockroachdb/cockroach:${COCKROACH_VERSION:?set COCKROACH_VERSION in setup/.env}
+  cpus: ${NODE_CPUS:?set NODE_CPUS in setup/.env}
+  mem_limit: ${NODE_MEM:?set NODE_MEM in setup/.env}
+  memswap_limit: ${NODE_MEM:?set NODE_MEM in setup/.env}   # no swap, so the memory limit is real
+  stop_grace_period: 60s
+  networks: [roachnet]
+
+services:
+  roach1:
+    <<: *roach
+    container_name: roach1
+    hostname: roach1
+    command: >-
+      start --insecure
+      --join=roach1:26257,roach2:26257,roach3:26257
+      --advertise-addr=roach1:26257
+      --http-addr=:8080
+      --cache=.25 --max-sql-memory=.25
+    ports:
+      - "127.0.0.1:26257:26257"   # SQL
+      - "127.0.0.1:8080:8080"     # DB Console
+    volumes:
+      - roach1-data:/cockroach/cockroach-data
+
+  roach2:
+    <<: *roach
+    container_name: roach2
+    hostname: roach2
+    command: >-
+      start --insecure
+      --join=roach1:26257,roach2:26257,roach3:26257
+      --advertise-addr=roach2:26257
+      --http-addr=:8080
+      --cache=.25 --max-sql-memory=.25
+    ports:
+      - "127.0.0.1:26258:26257"   # SQL
+      - "127.0.0.1:8081:8080"     # DB Console
+    volumes:
+      - roach2-data:/cockroach/cockroach-data
+
+  roach3:
+    <<: *roach
+    container_name: roach3
+    hostname: roach3
+    command: >-
+      start --insecure
+      --join=roach1:26257,roach2:26257,roach3:26257
+      --advertise-addr=roach3:26257
+      --http-addr=:8080
+      --cache=.25 --max-sql-memory=.25
+    ports:
+      - "127.0.0.1:26259:26257"   # SQL
+      - "127.0.0.1:8082:8080"     # DB Console
+    volumes:
+      - roach3-data:/cockroach/cockroach-data
+
+  roach4:
+    <<: *roach
+    profiles: [n5]
+    container_name: roach4
+    hostname: roach4
+    command: >-
+      start --insecure
+      --join=roach1:26257,roach2:26257,roach3:26257
+      --advertise-addr=roach4:26257
+      --http-addr=:8080
+      --cache=.25 --max-sql-memory=.25
+    ports:
+      - "127.0.0.1:26260:26257"   # SQL
+      - "127.0.0.1:8083:8080"     # DB Console
+    volumes:
+      - roach4-data:/cockroach/cockroach-data
+
+  roach5:
+    <<: *roach
+    profiles: [n5]
+    container_name: roach5
+    hostname: roach5
+    command: >-
+      start --insecure
+      --join=roach1:26257,roach2:26257,roach3:26257
+      --advertise-addr=roach5:26257
+      --http-addr=:8080
+      --cache=.25 --max-sql-memory=.25
+    ports:
+      - "127.0.0.1:26261:26257"   # SQL
+      - "127.0.0.1:8084:8080"     # DB Console
+    volumes:
+      - roach5-data:/cockroach/cockroach-data
+
+  roach6:
+    <<: *roach
+    profiles: [n7]
+    container_name: roach6
+    hostname: roach6
+    command: >-
+      start --insecure
+      --join=roach1:26257,roach2:26257,roach3:26257
+      --advertise-addr=roach6:26257
+      --http-addr=:8080
+      --cache=.25 --max-sql-memory=.25
+    ports:
+      - "127.0.0.1:26262:26257"   # SQL
+      - "127.0.0.1:8085:8080"     # DB Console
+    volumes:
+      - roach6-data:/cockroach/cockroach-data
+
+  roach7:
+    <<: *roach
+    profiles: [n7]
+    container_name: roach7
+    hostname: roach7
+    command: >-
+      start --insecure
+      --join=roach1:26257,roach2:26257,roach3:26257
+      --advertise-addr=roach7:26257
+      --http-addr=:8080
+      --cache=.25 --max-sql-memory=.25
+    ports:
+      - "127.0.0.1:26263:26257"   # SQL
+      - "127.0.0.1:8086:8080"     # DB Console
+    volumes:
+      - roach7-data:/cockroach/cockroach-data
+
+  postgres:
+    image: postgres:${POSTGRES_VERSION:?set POSTGRES_VERSION in setup/.env}
+    profiles: [baseline]
+    container_name: pg-baseline
+    hostname: pg-baseline
+    cpus: ${NODE_CPUS}
+    mem_limit: ${NODE_MEM}
+    memswap_limit: ${NODE_MEM}
+    shm_size: 256m
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in setup/.env}
+    ports:
+      - "127.0.0.1:${PG_HOST_PORT:-5432}:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql   # Postgres 18+ images keep PGDATA under this path
+    networks: [roachnet]
+
+networks:
+  roachnet:
+    name: cs4411_roachnet
+
+volumes:
+  roach1-data:
+  roach2-data:
+  roach3-data:
+  roach4-data:
+  roach5-data:
+  roach6-data:
+  roach7-data:
+  pg-data:
