@@ -83,6 +83,9 @@ def compute_metrics(raw):
         return qps.get(t, 0.0)
 
     zero_s = sum(1 for t in range(int(fail_t) + 1, int(end_t) + 1) if q(t) == 0)
+    zero_down = sum(1 for t in range(int(fail_t) + 1, int(down_to) + 1) if q(t) == 0)
+    zero_after = (sum(1 for t in range(int(restart_t) + 1, int(end_t) + 1) if q(t) == 0)
+                  if restart_t is not None else None)
 
     def recovered_from(t_from):
         if not base_qps:
@@ -173,6 +176,10 @@ def compute_metrics(raw):
          "mean throughput while the node(s) were down"),
         ("zero_throughput_seconds", zero_s, "s",
          "seconds after the failure with no completed operations"),
+        ("zero_throughput_seconds_while_down", zero_down, "s",
+         "seconds with no completed operations between the failure and the restart"),
+        ("zero_throughput_seconds_after_restart", zero_after, "s",
+         "seconds with no completed operations after the restart (catch-up stalls)"),
         ("throughput_recovery_time", recovered_from(fail_t), "s",
          f"from failure until 5-s mean throughput >= {int(RECOVERY_FRACTION*100)}% of baseline"),
         ("max_p99_latency_after_failure",
