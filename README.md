@@ -6,13 +6,13 @@ The written report is in Overleaf and is **not** stored in this repo.
 
 ## Team
 
-| Member | Name | GitHub | Architecture topic / feature | Experiment |
-|---|---|---|---|---|
-| 1 | `Gurshaan` | `Gurshaan-Deol` | SQL layer, query processing; case study setup (Docker cluster); later: data pipeline and report integration | Setup + pipeline |
-| 2 | `<name>` | `<github-username>` | Distribution layer; data storage and sharding | Scalability |
-| 3 | `<name>` | `<github-username>` | Replication layer; replication | Replication |
-| 4 | `<name>` | `<github-username>` | Transaction layer; transaction processing | Transaction behaviour |
-| 5 | `<name>` | `<github-username>` | Storage layer (Pebble); failure recovery | Node-failure resilience |
+| Member | Name | Architecture topic / feature | Experiment |
+|---|---|---|---|
+| 1 | `Gurshaan Deol` | SQL layer, query processing; case study setup (Docker cluster); later: data pipeline and report integration | Setup + pipeline |
+| 2 | `Kanwaljit Toor` | Distribution layer; data storage and sharding | Scalability |
+| 3 | `Ward Alatief` | Replication layer; replication | Replication |
+| 4 | `Samuel Ayiotis` | Transaction layer; transaction processing | Transaction behaviour |
+| 5 | `Oreoluwa Ogundipe` | Storage layer (Pebble); failure recovery | Node-failure resilience |
 
 ## CockroachDB version
 
