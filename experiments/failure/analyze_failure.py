@@ -98,6 +98,17 @@ def compute_metrics(raw):
     # Range health.
     unders = [u for t, u, _ in ranges if t >= fail_t and u is not None]
     unavs = [a for t, _, a in ranges if t >= fail_t and a is not None]
+    # While the node(s) are down, range-status polls can time out (e.g. with no quorum
+    # the status query itself cannot be answered). If no poll succeeded in that window,
+    # the peaks are unknown, not 0. The first ~15 s are skipped because the cluster has
+    # not noticed the failure yet.
+    down_end = restart_t if restart_t is not None else end_t
+    down_polls = [(t, u) for t, u, _ in ranges if fail_t + 15 < t < down_end]
+    failed_polls = sum(1 for _, u in down_polls if u is None)
+    if down_polls and failed_polls == len(down_polls):
+        unders = unavs = []
+    range_note = (f"; {failed_polls}/{len(down_polls)} range polls timed out while down"
+                  if failed_polls else "")
 
     def first_healthy_after(t_from):
         for t, u, a in ranges:
@@ -172,9 +183,9 @@ def compute_metrics(raw):
          "errors from the failure onwards"),
         ("ambiguous_errors", meta.get("ambiguous_error_lines", 0), "count",
          "workload output lines mentioning 40003 / result is ambiguous"),
-        ("peak_underreplicated_ranges", max(unders, default=None), "count", ""),
+        ("peak_underreplicated_ranges", max(unders, default=None), "count", range_note.lstrip("; ")),
         ("peak_unavailable_ranges", max(unavs, default=None), "count",
-         "ranges with no Raft majority"),
+         "ranges with no Raft majority" + range_note),
         heal_metric,
     ] + extra
     problems = meta.get("problems") or []
