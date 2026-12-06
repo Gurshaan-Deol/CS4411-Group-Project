@@ -1,0 +1,22 @@
+
+RF experiment (mean of repeats)
+metric     qps  p50_latency  p99_latency  read_p99_latency  write_p99_latency
+mix rf                                                                       
+0   1    497.1         29.7         90.9               NaN               90.9
+    3    412.2         37.0         92.3               NaN               92.3
+    5    361.7         41.2        106.3               NaN              106.3
+50  1    837.7         15.1         85.3              45.4               97.9
+    3    661.5         26.6         83.9              46.1               92.3
+    5    597.7         30.1         99.3              54.5              117.4
+95  1   3089.5          2.3         48.9              26.9              128.6
+    3   2791.5          2.3         48.2              28.0               85.3
+    5   2579.4          2.5         50.3              31.1               89.5
+
+Up-replication (mean and std of repeats)
+metric               uprep_time       copy_rate      
+                           mean   std      mean   std
+transition data_size                                 
+3 -> 5     64.0           19.35  0.75      6.62  0.26
+           256.0          30.54  3.50     16.92  2.03
+
+Plots written to C:\Users\black\Desktop\CS4411-Group-Project\results\replication\n5\plots
