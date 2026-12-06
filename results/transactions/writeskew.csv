@@ -1,0 +1,19 @@
+experiment,run_id,timestamp,nodes,workload,metric,value,unit,notes
+transactions,txn-20261203-014613-skew-serializable-r1,2026-12-03T01:46:13+00:00,3,on-call doctors write skew isolation=serializable,doctors_on_call_after,1,count,ran as serializable; t1=committed; t2=aborted 40001
+transactions,txn-20261203-014613-skew-serializable-r1,2026-12-03T01:46:13+00:00,3,on-call doctors write skew isolation=serializable,anomaly_occurred,0,bool,ran as serializable; t1=committed; t2=aborted 40001
+transactions,txn-20261203-014613-skew-serializable-r1,2026-12-03T01:46:13+00:00,3,on-call doctors write skew isolation=serializable,aborted_40001,1,bool,ran as serializable; t1=committed; t2=aborted 40001
+transactions,txn-20261203-014613-skew-serializable-r2,2026-12-03T01:46:13+00:00,3,on-call doctors write skew isolation=serializable,doctors_on_call_after,1,count,ran as serializable; t1=committed; t2=aborted 40001
+transactions,txn-20261203-014613-skew-serializable-r2,2026-12-03T01:46:13+00:00,3,on-call doctors write skew isolation=serializable,anomaly_occurred,0,bool,ran as serializable; t1=committed; t2=aborted 40001
+transactions,txn-20261203-014613-skew-serializable-r2,2026-12-03T01:46:13+00:00,3,on-call doctors write skew isolation=serializable,aborted_40001,1,bool,ran as serializable; t1=committed; t2=aborted 40001
+transactions,txn-20261203-014614-skew-serializable-r3,2026-12-03T01:46:14+00:00,3,on-call doctors write skew isolation=serializable,doctors_on_call_after,1,count,ran as serializable; t1=committed; t2=aborted 40001
+transactions,txn-20261203-014614-skew-serializable-r3,2026-12-03T01:46:14+00:00,3,on-call doctors write skew isolation=serializable,anomaly_occurred,0,bool,ran as serializable; t1=committed; t2=aborted 40001
+transactions,txn-20261203-014614-skew-serializable-r3,2026-12-03T01:46:14+00:00,3,on-call doctors write skew isolation=serializable,aborted_40001,1,bool,ran as serializable; t1=committed; t2=aborted 40001
+transactions,txn-20261203-014615-skew-readcommitted-r1,2026-12-03T01:46:15+00:00,3,on-call doctors write skew isolation=read committed,doctors_on_call_after,0,count,ran as read committed; t1=committed; t2=committed
+transactions,txn-20261203-014615-skew-readcommitted-r1,2026-12-03T01:46:15+00:00,3,on-call doctors write skew isolation=read committed,anomaly_occurred,1,bool,ran as read committed; t1=committed; t2=committed
+transactions,txn-20261203-014615-skew-readcommitted-r1,2026-12-03T01:46:15+00:00,3,on-call doctors write skew isolation=read committed,aborted_40001,0,bool,ran as read committed; t1=committed; t2=committed
+transactions,txn-20261203-014615-skew-readcommitted-r2,2026-12-03T01:46:15+00:00,3,on-call doctors write skew isolation=read committed,doctors_on_call_after,0,count,ran as read committed; t1=committed; t2=committed
+transactions,txn-20261203-014615-skew-readcommitted-r2,2026-12-03T01:46:15+00:00,3,on-call doctors write skew isolation=read committed,anomaly_occurred,1,bool,ran as read committed; t1=committed; t2=committed
+transactions,txn-20261203-014615-skew-readcommitted-r2,2026-12-03T01:46:15+00:00,3,on-call doctors write skew isolation=read committed,aborted_40001,0,bool,ran as read committed; t1=committed; t2=committed
+transactions,txn-20261203-014616-skew-readcommitted-r3,2026-12-03T01:46:16+00:00,3,on-call doctors write skew isolation=read committed,doctors_on_call_after,0,count,ran as read committed; t1=committed; t2=committed
+transactions,txn-20261203-014616-skew-readcommitted-r3,2026-12-03T01:46:16+00:00,3,on-call doctors write skew isolation=read committed,anomaly_occurred,1,bool,ran as read committed; t1=committed; t2=committed
+transactions,txn-20261203-014616-skew-readcommitted-r3,2026-12-03T01:46:16+00:00,3,on-call doctors write skew isolation=read committed,aborted_40001,0,bool,ran as read committed; t1=committed; t2=committed
