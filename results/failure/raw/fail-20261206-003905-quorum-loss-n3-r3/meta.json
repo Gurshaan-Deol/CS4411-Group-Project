@@ -1,0 +1,26 @@
+{
+  "run_id": "fail-20261206-003905-quorum-loss-n3-r3",
+  "scenario": "quorum-loss",
+  "nodes": 3,
+  "rep": 3,
+  "victims": [
+    "roach2",
+    "roach3"
+  ],
+  "victim_node_ids": [
+    "2",
+    "3"
+  ],
+  "gateways": [
+    "roach1"
+  ],
+  "duration_s": 240,
+  "workload": "kv --read-percent=50 --concurrency=16 --duration=240s",
+  "cockroach_version": "v26.4.1",
+  "time_until_store_dead": "00:05:00",
+  "node_cpus": "2",
+  "node_mem": "1g",
+  "workload_exit_code": 0,
+  "ambiguous_error_lines": 2,
+  "problems": []
+}
